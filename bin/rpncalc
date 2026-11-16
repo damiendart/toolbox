@@ -65,7 +65,7 @@ class RPNCalculator:
         return decorator
 
     @property
-    def keywords(self):
+    def keywords(self) -> typing.Tuple[str]:
         return tuple(self._operations.keys())
 
     def execute(self, token: str):
@@ -79,7 +79,7 @@ class RPNCalculator:
                 raise ValueError(f"unrecognised operation: {token}")
 
     @property
-    def stack(self):
+    def stack(self) -> typing.Tuple[decimal.Decimal, None, str]:
         return tuple(self._stack)
 
     @stack.setter
@@ -98,7 +98,7 @@ class RPNInterpreter:
     '[21]'
     >>> interpreter.execute('pi pi /')
     '[21, 1]'
-    >>> interpreter.execute('undo')
+    >>> interpreter.execute(':undo')
     '[21]'
     """
 
@@ -106,25 +106,29 @@ class RPNInterpreter:
         self._calculator = calculator
         self._stack_history = []
 
-    def execute(self, line) -> typing.Union[decimal.Decimal, None, str]:
+    def execute(self, line) -> str:
         append_to_stack_history = False
         line = line.lower().strip()
         previous_stack = self._calculator.stack
 
-        for token in line.split():
-            if token == "exit" or token == "quit":
+        if line.startswith(":"):
+            if line == ":exit" or line == ":quit":
                 raise SystemExit(0)
-            elif token == "undo":
+            elif line == ":undo":
                 if len(self._stack_history) == 0:
                     raise IndexError("nothing to undo")
 
                 self._calculator.stack = self._stack_history.pop()
             else:
+                raise ValueError(f"unrecognised REPL command: {line}")
+        else:
+            for token in line.split():
                 try:
                     self._calculator.execute(token)
                     append_to_stack_history = True
                 except (IndexError, ValueError):
                     self._calculator.stack = previous_stack
+
                     raise
 
         if append_to_stack_history:
@@ -133,8 +137,8 @@ class RPNInterpreter:
         return f"[{', '.join([str(i) for i in self._calculator.stack])}]"
 
     @property
-    def keywords(self):
-        return self._calculator.keywords + ("exit", "undo", "quit")
+    def keywords(self) -> typing.Tuple[str]:
+        return self._calculator.keywords + (":exit", ":undo", ":quit")
 
 
 def make_calculator() -> RPNCalculator:
@@ -246,6 +250,7 @@ if __name__ == "__main__":
             readline.parse_and_bind("tab: complete")
 
         readline.set_completer(make_completer(interpreter))
+        readline.set_completer_delims(" \t")
         readline.set_history_length(1000)
 
         if os.path.exists(HISTORY_FILE):
@@ -262,6 +267,9 @@ if __name__ == "__main__":
             else:
                 line = input("> ").strip()
 
+            if len(line) == 0:
+                continue
+
             result = interpreter.execute(line)
         except (EOFError, KeyboardInterrupt):
             print()
@@ -277,5 +285,4 @@ if __name__ == "__main__":
             print("ERROR:", e)
             continue
 
-        if result is not None:
-            print(result)
+        print(result)

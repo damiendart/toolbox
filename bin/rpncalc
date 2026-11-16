@@ -82,6 +82,10 @@ class RPNCalculator:
     def stack(self):
         return tuple(self._stack)
 
+    @stack.setter
+    def stack(self, value):
+        self._stack = list(value)
+
 
 class RPNInterpreter:
     """
@@ -94,25 +98,43 @@ class RPNInterpreter:
     '[21]'
     >>> interpreter.execute('pi pi /')
     '[21, 1]'
+    >>> interpreter.execute('undo')
+    '[21]'
     """
 
     def __init__(self, calculator):
         self._calculator = calculator
+        self._stack_history = []
 
     def execute(self, line) -> typing.Union[decimal.Decimal, None, str]:
+        append_to_stack_history = False
         line = line.lower().strip()
+        previous_stack = self._calculator.stack
 
         for token in line.split():
             if token == "exit" or token == "quit":
                 raise SystemExit(0)
+            elif token == "undo":
+                if len(self._stack_history) == 0:
+                    raise IndexError("nothing to undo")
+
+                self._calculator.stack = self._stack_history.pop()
             else:
-                self._calculator.execute(token)
+                try:
+                    self._calculator.execute(token)
+                    append_to_stack_history = True
+                except (IndexError, ValueError):
+                    self._calculator.stack = previous_stack
+                    raise
+
+        if append_to_stack_history:
+            self._stack_history.append(previous_stack)
 
         return f"[{', '.join([str(i) for i in self._calculator.stack])}]"
 
     @property
     def keywords(self):
-        return self._calculator.keywords + ("exit", "quit")
+        return self._calculator.keywords + ("exit", "undo", "quit")
 
 
 def make_calculator() -> RPNCalculator:

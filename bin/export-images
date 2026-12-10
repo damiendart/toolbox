@@ -120,6 +120,7 @@ def process_job(job: Job):
                     "-interlace none "
                     "-strip "
                     "-thumbnail {} "
+                    "-unsharp 0.44x0.44+0.44+0.008 "
                     "png:- | oxipng --fast -o max --strip all -"
                 ).format(job.width),
             ],
@@ -137,6 +138,7 @@ def process_job(job: Job):
                     "-filter LanczosSharp "
                     "-strip "
                     "-thumbnail {} "
+                    "-unsharp 0.44x0.44+0.44+0.008 "
                     "png:- | cavif --color=rgb --speed=3 -"
                 ).format(job.width),
             ],
@@ -160,6 +162,8 @@ def process_job(job: Job):
                 "-strip",
                 "-thumbnail",
                 str(job.width),
+                "-unsharp",
+                "0.44x0.44+0.44+0.008",
                 "webp:-",
             ],
             input=input_data,
@@ -176,6 +180,8 @@ def process_job(job: Job):
                 "-strip",
                 "-thumbnail",
                 str(job.width),
+                "-unsharp",
+                "0.44x0.44+0.44+0.008",
                 "jpg:-",
             ],
             input=input_data,

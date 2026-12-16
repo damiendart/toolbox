@@ -22,6 +22,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import textwrap
 import typing
 
 
@@ -30,6 +31,12 @@ class Job:
     path_input: pathlib.Path
     path_output: pathlib.Path
     width: int
+
+
+class JobError(RuntimeError):
+    def __init__(self, message: str, stderr: str):
+        super().__init__(message)
+        self.stderr = stderr
 
 
 def fatal_error(message: str) -> None:
@@ -70,7 +77,12 @@ def main(arguments: argparse.Namespace) -> None:
         futures = {executor.submit(process_job, job): job for job in jobs}
 
         for future in concurrent.futures.as_completed(futures):
-            print('[✔] Created "{}"'.format(future.result()))
+            try:
+                print('[✔] Created "{}"'.format(future.result()))
+            except JobError as error:
+                fatal_error(
+                    str(error) + "\n" + textwrap.indent(error.stderr, "    "),
+                )
 
 
 def parse_arguments(arguments: typing.List[str]) -> argparse.Namespace:
@@ -105,7 +117,7 @@ def process_job(job: Job):
     input_data = job.path_input.read_bytes()
 
     if job.path_output.suffix == ".png":
-        output_data = subprocess.check_output(
+        result = subprocess.run(
             [
                 *command_base,
                 "sh",
@@ -125,10 +137,11 @@ def process_job(job: Job):
                 ).format(job.width),
             ],
             input=input_data,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
         )
     elif job.path_output.suffix == ".avif":
-        output_data = subprocess.check_output(
+        result = subprocess.run(
             [
                 *command_base,
                 "sh",
@@ -143,10 +156,11 @@ def process_job(job: Job):
                 ).format(job.width),
             ],
             input=input_data,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
         )
     elif job.path_output.suffix == ".webp":
-        output_data = subprocess.check_output(
+        result = subprocess.run(
             [
                 *command_base,
                 "magick",
@@ -167,10 +181,11 @@ def process_job(job: Job):
                 "webp:-",
             ],
             input=input_data,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
         )
     else:
-        output_data = subprocess.check_output(
+        result = subprocess.run(
             [
                 *command_base,
                 "magick",
@@ -185,10 +200,17 @@ def process_job(job: Job):
                 "jpg:-",
             ],
             input=input_data,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
         )
 
-    job.path_output.write_bytes(output_data)
+    if result.returncode != 0:
+        raise JobError(
+            '"{}" job returned a non-zero status'.format(job.path_output),
+            result.stderr.decode(errors="replace").strip(),
+        )
+
+    job.path_output.write_bytes(result.stdout)
 
     return job.path_output
 

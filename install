@@ -7,6 +7,7 @@ free and unencumbered software released into the public domain. For
 more information, please refer to the accompanying "UNLICENCE" file.
 """
 
+import datetime
 import hashlib
 import os
 import pathlib
@@ -49,8 +50,17 @@ VIM_TAGS = [
 ]
 
 
+def create_symlink(source, destination):
+    if "/" in path:
+        os.makedirs(os.path.dirname(destination), 0o700, True)
+
+    os.symlink(source, destination)
+    print('[✔] Created link to "{}"'.format(source))
+
+
 if __name__ == "__main__":
     errors = False
+    timestamp = datetime.datetime.now().strftime("%F-%H-%M-%S")
     vim_installed = shutil.which("vim")
 
     for path in PATHS_TO_INSTALL:
@@ -61,18 +71,21 @@ if __name__ == "__main__":
             if os.path.samefile(destination.resolve(), source):
                 print('[-] Link to "{}" already exists'.format(source))
             else:
-                print('[✘] "{}" already exists'.format(destination))
-                errors = True
+                os.rename(
+                    destination,
+                    destination.with_suffix(
+                        destination.suffix + ".backup-" + timestamp,
+                    ),
+                )
+                print('[✔] Created backup of existing "%s"' % (destination))
+
+                create_symlink(source, destination)
         else:
             if os.path.islink(destination):
                 print('[✘] "{}" is a dangling symlink'.format(destination))
                 errors = True
             else:
-                if "/" in path:
-                    os.makedirs(os.path.dirname(destination), 0o700, True)
-
-                os.symlink(source, destination)
-                print('[✔] Created link to "{}"'.format(source))
+                create_symlink(source, destination)
 
     if not vim_installed:
         print('[✘] Cannot generate "tags" files as Vim is not installed')

@@ -152,7 +152,7 @@ def process_job(job: Job):
                     "-strip "
                     "-thumbnail {} "
                     "-unsharp 0.44x0.44+0.44+0.008 "
-                    "png:- | cavif --color=rgb --speed=3 -"
+                    "png:- | cavif --color=rgb --quality=70 --speed=3 -"
                 ).format(job.width),
             ],
             input=input_data,

@@ -63,7 +63,14 @@ def main(arguments: argparse.Namespace) -> None:
             if not str.isdigit(width):
                 fatal_error("{} is not a positive integer width".format(width))
 
-            for extension in [".avif", ".jpg", ".png", ".webp"]:
+            for extension in [
+                ".avif",
+                ".jpg",
+                ".jxl",
+                ".png",
+                ".webp",
+                ".lossless.webp",
+            ]:
                 output_path = "{}-{}{}".format(path.stem, width, extension)
                 jobs.append(
                     Job(
@@ -159,7 +166,32 @@ def process_job(job: Job):
             stderr=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
-    elif job.path_output.suffix == ".webp":
+    elif job.path_output.suffix == ".jxl":
+        result = subprocess.run(
+            [
+                *command_base,
+                "magick",
+                "-",
+                "-define",
+                "jxl:brotli_effort=11",
+                "-define",
+                "jxl:effort=11",
+                "-filter",
+                "LanczosSharp",
+                "-quality",
+                "70",
+                "-strip",
+                "-thumbnail",
+                str(job.width),
+                "-unsharp",
+                "0.44x0.44+0.44+0.008",
+                "jxl:-",
+            ],
+            input=input_data,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+    elif job.path_output.suffixes == [".lossless", ".webp"]:
         result = subprocess.run(
             [
                 *command_base,
@@ -173,6 +205,29 @@ def process_job(job: Job):
                 "LanczosSharp",
                 "-quality",
                 "30",
+                "-strip",
+                "-thumbnail",
+                str(job.width),
+                "-unsharp",
+                "0.44x0.44+0.44+0.008",
+                "webp:-",
+            ],
+            input=input_data,
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+    elif job.path_output.suffix == ".webp":
+        result = subprocess.run(
+            [
+                *command_base,
+                "magick",
+                "-",
+                "-define",
+                "webp:method=6",
+                "-filter",
+                "LanczosSharp",
+                "-quality",
+                "75",
                 "-strip",
                 "-thumbnail",
                 str(job.width),
